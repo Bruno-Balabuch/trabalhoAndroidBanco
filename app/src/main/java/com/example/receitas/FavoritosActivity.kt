@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -49,8 +50,8 @@ fun FavoritosScreen(navController: NavController? = null) {
                     containerColor = Color.White,
                     tonalElevation = 8.dp
                 ) {
-                    val items = listOf("Início", "Favoritos", "Perfil")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.Favorite, Icons.Default.Person)
+                    val items = listOf("Início", "Favoritos", "Cadastrar")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Favorite, Icons.Default.Add)
 
                     items.forEachIndexed { index, item ->
                         NavigationBarItem(
@@ -60,7 +61,7 @@ fun FavoritosScreen(navController: NavController? = null) {
                                 when (index) {
                                     0 -> it.navigate("main_screen")
                                     1 -> it.navigate("favoritos")
-                                    2 -> it.navigate("perfil")
+                                    2 -> it.navigate("cadastrar")
                                 }
                             },
                             icon = { Icon(icons[index], contentDescription = item) },

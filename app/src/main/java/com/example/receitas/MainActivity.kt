@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -31,25 +32,35 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.receitas.ui.theme.ReceitasTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val db = AppDatabase.getDatabase(this)
+
+        // Popular banco se estiver vazio
+        lifecycleScope.launch(Dispatchers.IO) {
+            inicializarReceitas(db)
+        }
+
         setContent {
             ReceitasTheme {
-                MainNavHost()
+                MainNavHost(db = db)
             }
         }
     }
 }
 
 @Composable
-fun MainNavHost() {
+fun MainNavHost(db: AppDatabase) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "main_screen") {
         composable("main_screen") {
-            MainScreen(navController)
+            MainScreen(navController, db)
         }
         composable(
             "receita_detalhes/{title}/{time}/{difficulty}/{rating}/{imageRes}/{ingredientes}/{preparo}",
@@ -82,8 +93,8 @@ fun MainNavHost() {
             )
         }
 
-        composable("perfil") {
-            PerfilScreen(navController)
+        composable("cadastrar") {
+            CadastroScreen(navController)
         }
 
         composable("favoritos") {
@@ -94,7 +105,7 @@ fun MainNavHost() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(navController: NavController) {
+fun MainScreen(navController: NavController, db: AppDatabase) {
     var selectedItem by remember { mutableStateOf(0) }
 
     Scaffold(
@@ -103,8 +114,8 @@ fun MainScreen(navController: NavController) {
                 containerColor = Color.White,
                 tonalElevation = 8.dp
             ) {
-                val items = listOf("Início", "Favoritos", "Perfil")
-                val icons = listOf(Icons.Default.Home, Icons.Default.Favorite, Icons.Default.Person)
+                val items = listOf("Início", "Favoritos", "Cadastrar")
+                val icons = listOf(Icons.Default.Home, Icons.Default.Favorite, Icons.Default.Add)
 
                 items.forEachIndexed { index, item ->
                     NavigationBarItem(
@@ -113,7 +124,7 @@ fun MainScreen(navController: NavController) {
                             when (index) {
                                 0 -> navController.navigate("main_screen")
                                 1 -> navController.navigate("favoritos")
-                                2 -> navController.navigate("perfil")
+                                2 -> navController.navigate("cadastrar")
                             }
                                   },
                         icon = {
@@ -128,17 +139,22 @@ fun MainScreen(navController: NavController) {
             }
         }
     ) { innerPadding ->
-        RecipeScreen(Modifier.padding(innerPadding), navController)
+        RecipeScreen(Modifier.padding(innerPadding), navController, db)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RecipeScreen(modifier: Modifier = Modifier, navController: NavController) {
+fun RecipeScreen(modifier: Modifier = Modifier, navController: NavController, db: AppDatabase) {
     var pesquisa by remember { mutableStateOf("") }
+    var receitas by remember { mutableStateOf(listOf<Receita>()) }
 
-    val receitas = getReceitas()
+    // Buscar receitas do banco
+    LaunchedEffect(Unit) {
+        receitas = db.receitaDAO().buscarTodos()
+    }
 
+    //val receitasFiltradas = receitas.filter { it.title.contains(pesquisa, ignoreCase = true) }
     val receitasDoDia = receitas.filter { it.category == "Do Dia" }
     val receitasRecomendadas = receitas.filter { it.category == "Recomendado" }
 
@@ -484,4 +500,15 @@ fun getReceitas(): List<Receita> {
         )
     )
 }
+
+suspend fun inicializarReceitas(db: AppDatabase) {
+    val receitas = getReceitas()
+    val dao = db.receitaDAO()
+
+    val todas = dao.buscarTodos()
+    if (todas.isEmpty()) {
+        receitas.forEach { dao.inserir(it) }
+    }
+}
+
 
